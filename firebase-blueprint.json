@@ -1,0 +1,511 @@
+{
+  "entities": {
+    "Vessel": {
+      "title": "Vessel",
+      "description": "Master data kapal angkutan kargo dan penumpang TOM CREWING.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "description": "Kode unik kapal"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Nama lengkap kapal"
+        },
+        "vesselType": {
+          "type": "string",
+          "enum": ["Kargo", "Penumpang", "Ro-Ro", "Kontainer"],
+          "description": "Jenis armada kapal"
+        },
+        "imoNumber": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "description": "Nomor registrasi IMO"
+        },
+        "captainName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Nama Nakhoda penanggung jawab"
+        },
+        "maxCargoTons": {
+          "type": "number",
+          "description": "Kapasitas muatan maksimal dalam ton"
+        },
+        "maxPassengers": {
+          "type": "number",
+          "description": "Kapasitas penumpang maksimal"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Beroperasi", "Sandar", "Perawatan"],
+          "description": "Status operasional kapal"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "vesselType",
+        "imoNumber",
+        "captainName",
+        "maxCargoTons",
+        "maxPassengers",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Port": {
+      "title": "Port",
+      "description": "Master data pelabuhan asal dan tujuan pelayaran.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "province": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "terminalType": {
+          "type": "string",
+          "enum": ["Utama", "Penumpang", "Kargo", "Pengumpan"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Terbatas", "Tutup"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "city",
+        "province",
+        "terminalType",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CrewMember": {
+      "title": "CrewMember",
+      "description": "Master data awak kapal dan perwira crewing.",
+      "type": "object",
+      "properties": {
+        "crewCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "rank": {
+          "type": "string",
+          "enum": ["Nakhoda", "Mualim I", "KKM", "Masinis", "Juru Mudi", "ABK", "Purser"]
+        },
+        "vesselId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vesselName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "certificateNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Bertugas", "Siap Layar", "Cuti"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "crewCode",
+        "fullName",
+        "rank",
+        "vesselId",
+        "vesselName",
+        "certificateNo",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Voyage": {
+      "title": "Voyage",
+      "description": "Transaksi jadwal keberangkatan dan rute pelayaran kapal.",
+      "type": "object",
+      "properties": {
+        "voyageNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "vesselId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vesselName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "originPort": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "destinationPort": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "departureDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "arrivalDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Terjadwal", "Muat Barang", "Berlayar", "Tiba", "Dibatalkan"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "voyageNo",
+        "vesselId",
+        "vesselName",
+        "originPort",
+        "destinationPort",
+        "departureDate",
+        "arrivalDate",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CargoManifest": {
+      "title": "CargoManifest",
+      "description": "Transaksi manifest muatan kargo kapal.",
+      "type": "object",
+      "properties": {
+        "manifestNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "voyageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voyageNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "vesselName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "shipperName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "consigneeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "cargoDescription": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Kontainer", "Curah Kering", "Kendaraan", "Logistik Dingin", "General Cargo"]
+        },
+        "weightTons": {
+          "type": "number"
+        },
+        "volumeCbm": {
+          "type": "number"
+        },
+        "freightCost": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Menunggu Muat", "Dimuat", "Dalam Pelayaran", "Bongkar", "Selesai"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "manifestNo",
+        "voyageId",
+        "voyageNo",
+        "vesselName",
+        "shipperName",
+        "consigneeName",
+        "cargoDescription",
+        "category",
+        "weightTons",
+        "volumeCbm",
+        "freightCost",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PassengerManifest": {
+      "title": "PassengerManifest",
+      "description": "Transaksi manifest tiket dan keberangkatan penumpang kapal.",
+      "type": "object",
+      "properties": {
+        "ticketNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "voyageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voyageNo": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "vesselName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "passengerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "identityNo": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "cabinClass": {
+          "type": "string",
+          "enum": ["Ekonomi", "Bisnis", "VIP", "Dek"]
+        },
+        "seatOrCabin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "ticketFare": {
+          "type": "number"
+        },
+        "boardingStatus": {
+          "type": "string",
+          "enum": ["Terdaftar", "Check-In", "Naik Kapal", "Turun", "Batal"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ticketNo",
+        "voyageId",
+        "voyageNo",
+        "vesselName",
+        "passengerName",
+        "identityNo",
+        "cabinClass",
+        "seatOrCabin",
+        "ticketFare",
+        "boardingStatus",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registrasi peran administrator terotorisasi.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "operator"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/vessels/{vesselId}": {
+      "schema": { "$ref": "#/entities/Vessel" },
+      "description": "Koleksi Master Data Kapal"
+    },
+    "/ports/{portId}": {
+      "schema": { "$ref": "#/entities/Port" },
+      "description": "Koleksi Master Data Pelabuhan"
+    },
+    "/crew/{crewId}": {
+      "schema": { "$ref": "#/entities/CrewMember" },
+      "description": "Koleksi Master Data Awak Kapal"
+    },
+    "/voyages/{voyageId}": {
+      "schema": { "$ref": "#/entities/Voyage" },
+      "description": "Koleksi Transaksi Pelayaran"
+    },
+    "/cargo_manifests/{cargoId}": {
+      "schema": { "$ref": "#/entities/CargoManifest" },
+      "description": "Koleksi Transaksi Muatan Kargo"
+    },
+    "/passenger_manifests/{passengerId}": {
+      "schema": { "$ref": "#/entities/PassengerManifest" },
+      "description": "Koleksi Transaksi Penumpang"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Koleksi Akses Administrator"
+    }
+  }
+}

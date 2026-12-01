@@ -1,0 +1,358 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdminToken() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'pideksaarsy1206@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSuperAdminToken() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function hasValidOwnerCreate(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid;
+    }
+
+    function hasImmutableCreateMeta(data) {
+      return data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function hasImmutableUpdateMeta(data) {
+      return data.ownerId == existing().ownerId
+        && data.createdAt == existing().createdAt
+        && data.updatedAt == request.time;
+    }
+
+    // Validation Blueprints
+    function isValidVessel(data) {
+      return data.keys().hasAll([
+          'code', 'name', 'vesselType', 'imoNumber', 'captainName',
+          'maxCargoTons', 'maxPassengers', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'name', 'vesselType', 'imoNumber', 'captainName',
+          'maxCargoTons', 'maxPassengers', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 24
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.vesselType is string && data.vesselType in ['Kargo', 'Penumpang', 'Ro-Ro', 'Kontainer']
+        && data.imoNumber is string && data.imoNumber.size() >= 3 && data.imoNumber.size() <= 32
+        && data.captainName is string && data.captainName.size() >= 2 && data.captainName.size() <= 80
+        && (data.maxCargoTons is int || data.maxCargoTons is float) && data.maxCargoTons >= 0 && data.maxCargoTons <= 1000000
+        && (data.maxPassengers is int || data.maxPassengers is float) && data.maxPassengers >= 0 && data.maxPassengers <= 50000
+        && data.status is string && data.status in ['Beroperasi', 'Sandar', 'Perawatan']
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPort(data) {
+      return data.keys().hasAll([
+          'code', 'name', 'city', 'province', 'terminalType', 'status',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'name', 'city', 'province', 'terminalType', 'status',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 16
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.province is string && data.province.size() >= 2 && data.province.size() <= 60
+        && data.terminalType is string && data.terminalType in ['Utama', 'Penumpang', 'Kargo', 'Pengumpan']
+        && data.status is string && data.status in ['Aktif', 'Terbatas', 'Tutup']
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrewMember(data) {
+      return data.keys().hasAll([
+          'crewCode', 'fullName', 'rank', 'vesselId', 'vesselName',
+          'certificateNo', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'crewCode', 'fullName', 'rank', 'vesselId', 'vesselName',
+          'certificateNo', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.crewCode is string && data.crewCode.size() >= 2 && data.crewCode.size() <= 24
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && data.rank is string && data.rank in ['Nakhoda', 'Mualim I', 'KKM', 'Masinis', 'Juru Mudi', 'ABK', 'Purser']
+        && data.vesselId is string && isValidId(data.vesselId)
+        && data.vesselName is string && data.vesselName.size() >= 2 && data.vesselName.size() <= 80
+        && data.certificateNo is string && data.certificateNo.size() >= 3 && data.certificateNo.size() <= 40
+        && data.status is string && data.status in ['Bertugas', 'Siap Layar', 'Cuti']
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoyage(data) {
+      return data.keys().hasAll([
+          'voyageNo', 'vesselId', 'vesselName', 'originPort', 'destinationPort',
+          'departureDate', 'arrivalDate', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'voyageNo', 'vesselId', 'vesselName', 'originPort', 'destinationPort',
+          'departureDate', 'arrivalDate', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.voyageNo is string && data.voyageNo.size() >= 3 && data.voyageNo.size() <= 32
+        && data.vesselId is string && isValidId(data.vesselId)
+        && data.vesselName is string && data.vesselName.size() >= 2 && data.vesselName.size() <= 80
+        && data.originPort is string && data.originPort.size() >= 2 && data.originPort.size() <= 80
+        && data.destinationPort is string && data.destinationPort.size() >= 2 && data.destinationPort.size() <= 80
+        && data.departureDate is string && data.departureDate.size() >= 8 && data.departureDate.size() <= 32
+        && data.arrivalDate is string && data.arrivalDate.size() >= 8 && data.arrivalDate.size() <= 32
+        && data.status is string && data.status in ['Terjadwal', 'Muat Barang', 'Berlayar', 'Tiba', 'Dibatalkan']
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCargoManifest(data) {
+      return data.keys().hasAll([
+          'manifestNo', 'voyageId', 'voyageNo', 'vesselName', 'shipperName',
+          'consigneeName', 'cargoDescription', 'category', 'weightTons',
+          'volumeCbm', 'freightCost', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'manifestNo', 'voyageId', 'voyageNo', 'vesselName', 'shipperName',
+          'consigneeName', 'cargoDescription', 'category', 'weightTons',
+          'volumeCbm', 'freightCost', 'status', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.manifestNo is string && data.manifestNo.size() >= 3 && data.manifestNo.size() <= 32
+        && data.voyageId is string && isValidId(data.voyageId)
+        && data.voyageNo is string && data.voyageNo.size() >= 3 && data.voyageNo.size() <= 32
+        && data.vesselName is string && data.vesselName.size() >= 2 && data.vesselName.size() <= 80
+        && data.shipperName is string && data.shipperName.size() >= 2 && data.shipperName.size() <= 80
+        && data.consigneeName is string && data.consigneeName.size() >= 2 && data.consigneeName.size() <= 80
+        && data.cargoDescription is string && data.cargoDescription.size() >= 2 && data.cargoDescription.size() <= 160
+        && data.category is string && data.category in ['Kontainer', 'Curah Kering', 'Kendaraan', 'Logistik Dingin', 'General Cargo']
+        && (data.weightTons is int || data.weightTons is float) && data.weightTons >= 0 && data.weightTons <= 500000
+        && (data.volumeCbm is int || data.volumeCbm is float) && data.volumeCbm >= 0 && data.volumeCbm <= 1000000
+        && (data.freightCost is int || data.freightCost is float) && data.freightCost >= 0 && data.freightCost <= 100000000000
+        && data.status is string && data.status in ['Menunggu Muat', 'Dimuat', 'Dalam Pelayaran', 'Bongkar', 'Selesai']
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPassengerManifest(data) {
+      return data.keys().hasAll([
+          'ticketNo', 'voyageId', 'voyageNo', 'vesselName', 'passengerName',
+          'identityNo', 'cabinClass', 'seatOrCabin', 'ticketFare',
+          'boardingStatus', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ticketNo', 'voyageId', 'voyageNo', 'vesselName', 'passengerName',
+          'identityNo', 'cabinClass', 'seatOrCabin', 'ticketFare',
+          'boardingStatus', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.ticketNo is string && data.ticketNo.size() >= 3 && data.ticketNo.size() <= 32
+        && data.voyageId is string && isValidId(data.voyageId)
+        && data.voyageNo is string && data.voyageNo.size() >= 3 && data.voyageNo.size() <= 32
+        && data.vesselName is string && data.vesselName.size() >= 2 && data.vesselName.size() <= 80
+        && data.passengerName is string && data.passengerName.size() >= 2 && data.passengerName.size() <= 80
+        && data.identityNo is string && data.identityNo.size() >= 4 && data.identityNo.size() <= 32
+        && data.cabinClass is string && data.cabinClass in ['Ekonomi', 'Bisnis', 'VIP', 'Dek']
+        && data.seatOrCabin is string && data.seatOrCabin.size() >= 1 && data.seatOrCabin.size() <= 24
+        && (data.ticketFare is int || data.ticketFare is float) && data.ticketFare >= 0 && data.ticketFare <= 1000000000
+        && data.boardingStatus is string && data.boardingStatus in ['Terdaftar', 'Check-In', 'Naik Kapal', 'Turun', 'Batal']
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.role is string && data.role in ['admin', 'operator']
+        && data.createdAt is timestamp;
+    }
+
+    // Master Data: Vessels
+    match /vessels/{vesselId} {
+      allow get: if isValidId(vesselId) && (isAdmin() || isOwner(existing().ownerId));
+      allow list: if isSuperAdminToken() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(vesselId) && isSignedIn()
+        && isValidVessel(incoming())
+        && hasValidOwnerCreate(incoming())
+        && hasImmutableCreateMeta(incoming());
+      allow update: if isValidId(vesselId) && isSignedIn()
+        && isValidVessel(incoming())
+        && (isAdmin() || isOwner(existing().ownerId))
+        && hasImmutableUpdateMeta(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'vesselType', 'imoNumber', 'captainName',
+          'maxCargoTons', 'maxPassengers', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(vesselId) && (isAdmin() || isOwner(existing().ownerId));
+    }
+
+    // Master Data: Ports
+    match /ports/{portId} {
+      allow get: if isValidId(portId) && (isAdmin() || isOwner(existing().ownerId));
+      allow list: if isSuperAdminToken() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(portId) && isSignedIn()
+        && isValidPort(incoming())
+        && hasValidOwnerCreate(incoming())
+        && hasImmutableCreateMeta(incoming());
+      allow update: if isValidId(portId) && isSignedIn()
+        && isValidPort(incoming())
+        && (isAdmin() || isOwner(existing().ownerId))
+        && hasImmutableUpdateMeta(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'name', 'city', 'province', 'terminalType', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(portId) && (isAdmin() || isOwner(existing().ownerId));
+    }
+
+    // Master Data: Crew Members
+    match /crew/{crewId} {
+      allow get: if isValidId(crewId) && (isAdmin() || isOwner(existing().ownerId));
+      allow list: if isSuperAdminToken() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(crewId) && isSignedIn()
+        && isValidCrewMember(incoming())
+        && hasValidOwnerCreate(incoming())
+        && hasImmutableCreateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/vessels/$(incoming().vesselId));
+      allow update: if isValidId(crewId) && isSignedIn()
+        && isValidCrewMember(incoming())
+        && (isAdmin() || isOwner(existing().ownerId))
+        && hasImmutableUpdateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/vessels/$(incoming().vesselId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'crewCode', 'fullName', 'rank', 'vesselId', 'vesselName',
+          'certificateNo', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(crewId) && (isAdmin() || isOwner(existing().ownerId));
+    }
+
+    // Transaksi Data: Voyages
+    match /voyages/{voyageId} {
+      allow get: if isValidId(voyageId) && (isAdmin() || isOwner(existing().ownerId));
+      allow list: if isSuperAdminToken() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(voyageId) && isSignedIn()
+        && isValidVoyage(incoming())
+        && hasValidOwnerCreate(incoming())
+        && hasImmutableCreateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/vessels/$(incoming().vesselId));
+      allow update: if isValidId(voyageId) && isSignedIn()
+        && isValidVoyage(incoming())
+        && (isAdmin() || (
+          isOwner(existing().ownerId)
+          && !(existing().status in ['Tiba', 'Dibatalkan'])
+        ))
+        && hasImmutableUpdateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/vessels/$(incoming().vesselId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'voyageNo', 'vesselId', 'vesselName', 'originPort', 'destinationPort',
+          'departureDate', 'arrivalDate', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(voyageId) && (isAdmin() || isOwner(existing().ownerId));
+    }
+
+    // Transaksi Data: Cargo Manifests
+    match /cargo_manifests/{cargoId} {
+      allow get: if isValidId(cargoId) && (isAdmin() || isOwner(existing().ownerId));
+      allow list: if isSuperAdminToken() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(cargoId) && isSignedIn()
+        && isValidCargoManifest(incoming())
+        && hasValidOwnerCreate(incoming())
+        && hasImmutableCreateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/voyages/$(incoming().voyageId));
+      allow update: if isValidId(cargoId) && isSignedIn()
+        && isValidCargoManifest(incoming())
+        && (isAdmin() || (
+          isOwner(existing().ownerId)
+          && existing().status != 'Selesai'
+        ))
+        && hasImmutableUpdateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/voyages/$(incoming().voyageId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'manifestNo', 'voyageId', 'voyageNo', 'vesselName', 'shipperName',
+          'consigneeName', 'cargoDescription', 'category', 'weightTons',
+          'volumeCbm', 'freightCost', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(cargoId) && (isAdmin() || isOwner(existing().ownerId));
+    }
+
+    // Transaksi Data: Passenger Manifests
+    match /passenger_manifests/{passengerId} {
+      allow get: if isValidId(passengerId) && (isAdmin() || isOwner(existing().ownerId));
+      allow list: if isSuperAdminToken() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(passengerId) && isSignedIn()
+        && isValidPassengerManifest(incoming())
+        && hasValidOwnerCreate(incoming())
+        && hasImmutableCreateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/voyages/$(incoming().voyageId));
+      allow update: if isValidId(passengerId) && isSignedIn()
+        && isValidPassengerManifest(incoming())
+        && (isAdmin() || (
+          isOwner(existing().ownerId)
+          && !(existing().boardingStatus in ['Turun', 'Batal'])
+        ))
+        && hasImmutableUpdateMeta(incoming())
+        && existsAfter(/databases/$(database)/documents/voyages/$(incoming().voyageId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ticketNo', 'voyageId', 'voyageNo', 'vesselName', 'passengerName',
+          'identityNo', 'cabinClass', 'seatOrCabin', 'ticketFare',
+          'boardingStatus', 'updatedAt'
+        ]);
+      allow delete: if isValidId(passengerId) && (isAdmin() || isOwner(existing().ownerId));
+    }
+
+    // Admin Users Registry (PII restricted to owner or super admin)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isSuperAdminToken() || isOwner(adminId));
+      allow list: if isSuperAdminToken();
+      allow create, update: if isValidId(adminId) && isSuperAdminToken()
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(adminId) && isSuperAdminToken();
+    }
+
+    // Startup connection validation check (read-only)
+    match /test/{testId} {
+      allow get: if isValidId(testId) && isSignedIn();
+    }
+  }
+}

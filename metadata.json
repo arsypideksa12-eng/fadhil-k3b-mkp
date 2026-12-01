@@ -1,0 +1,6 @@
+{
+  "name": "TOM CREWING",
+  "description": "Aplikasi Manajemen Muatan Kapal, Penumpang, Awak Kapal, dan Pelayaran Real-Time",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
